@@ -3,15 +3,42 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import db from '../database';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { JWT_SECRET } from '../config';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'book-exchange-secret-key';
+
+interface PasswordRule {
+  pattern: RegExp;
+  message: string;
+}
+
+const PASSWORD_RULES: PasswordRule[] = [
+  { pattern: /.{8,}/, message: 'Password must be at least 8 characters long' },
+  { pattern: /[A-Z]/, message: 'Password must contain at least one uppercase letter' },
+  { pattern: /[a-z]/, message: 'Password must contain at least one lowercase letter' },
+  { pattern: /[0-9]/, message: 'Password must contain at least one digit' },
+  { pattern: /[^A-Za-z0-9]/, message: 'Password must contain at least one special character' },
+];
+
+function validatePassword(password: string): string | null {
+  for (const rule of PASSWORD_RULES) {
+    if (!rule.pattern.test(password)) {
+      return rule.message;
+    }
+  }
+  return null;
+}
 
 router.post('/register', async (req, res) => {
   const { username, email, password } = req.body;
 
   if (!username || !email || !password) {
     return res.status(400).json({ error: 'All fields are required' });
+  }
+
+  const passwordError = validatePassword(password);
+  if (passwordError) {
+    return res.status(400).json({ error: passwordError });
   }
 
   await db.read();
@@ -21,7 +48,7 @@ router.post('/register', async (req, res) => {
     return res.status(400).json({ error: 'Username or email already exists' });
   }
 
-  const hashedPassword = bcrypt.hashSync(password, 10);
+  const hashedPassword = await bcrypt.hash(password, 10);
   const newId = Math.max(0, ...db.data.users.map(u => u.id)) + 1;
 
   const newUser = {
@@ -84,7 +111,7 @@ router.post('/login', async (req, res) => {
   await db.read();
   const user = db.data.users.find(u => u.email === email);
 
-  if (!user || !bcrypt.compareSync(password, user.password)) {
+  if (!user || !(await bcrypt.compare(password, user.password))) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 

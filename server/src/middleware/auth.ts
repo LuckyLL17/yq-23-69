@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import db from '../database';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'book-exchange-secret-key';
+import { JWT_SECRET } from '../config';
 
 export interface AuthRequest extends Request {
   user?: {
