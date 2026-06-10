@@ -2,7 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
-import fs from 'fs';
+import fs from 'fs/promises';
+import { config } from './config';
 
 dotenv.config();
 
@@ -21,11 +22,14 @@ import donationRoutes from './routes/donations';
 import adminRoutes from './routes/admin';
 
 const app = express();
-const PORT = process.env.PORT || 3001;
 
-const dataDir = path.join(__dirname, '../data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+async function ensureDirectories(): Promise<void> {
+  const uploadsDir = path.join(__dirname, '../uploads');
+  try {
+    await fs.access(uploadsDir);
+  } catch {
+    await fs.mkdir(uploadsDir, { recursive: true });
+  }
 }
 
 import './database';
@@ -56,6 +60,14 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', message: 'Book Exchange API is running' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+async function startServer(): Promise<void> {
+  await ensureDirectories();
+  app.listen(config.port, () => {
+    console.log(`Server is running on port ${config.port}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
 });

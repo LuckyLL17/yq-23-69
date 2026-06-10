@@ -3,15 +3,20 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import db from '../database';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { config, validatePassword } from '../config';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'book-exchange-secret-key';
 
 router.post('/register', async (req, res) => {
   const { username, email, password } = req.body;
 
   if (!username || !email || !password) {
     return res.status(400).json({ error: 'All fields are required' });
+  }
+
+  const passwordCheck = validatePassword(password);
+  if (!passwordCheck.valid) {
+    return res.status(400).json({ error: passwordCheck.message });
   }
 
   await db.read();
@@ -21,7 +26,7 @@ router.post('/register', async (req, res) => {
     return res.status(400).json({ error: 'Username or email already exists' });
   }
 
-  const hashedPassword = bcrypt.hashSync(password, 10);
+  const hashedPassword = await bcrypt.hash(password, config.bcryptSaltRounds);
   const newId = Math.max(0, ...db.data.users.map(u => u.id)) + 1;
 
   const newUser = {
@@ -52,8 +57,8 @@ router.post('/register', async (req, res) => {
 
   const token = jwt.sign(
     { id: newId, username, email, role: 'user' },
-    JWT_SECRET,
-    { expiresIn: '7d' }
+    config.jwtSecret,
+    { expiresIn: config.jwtExpiresIn }
   );
 
   res.status(201).json({
@@ -84,7 +89,12 @@ router.post('/login', async (req, res) => {
   await db.read();
   const user = db.data.users.find(u => u.email === email);
 
-  if (!user || !bcrypt.compareSync(password, user.password)) {
+  if (!user) {
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+
+  const passwordValid = await bcrypt.compare(password, user.password);
+  if (!passwordValid) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 
@@ -94,8 +104,8 @@ router.post('/login', async (req, res) => {
 
   const token = jwt.sign(
     { id: user.id, username: user.username, email: user.email, role: user.role },
-    JWT_SECRET,
-    { expiresIn: '7d' }
+    config.jwtSecret,
+    { expiresIn: config.jwtExpiresIn }
   );
 
   res.json({

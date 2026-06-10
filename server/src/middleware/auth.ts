@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import db from '../database';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'book-exchange-secret-key';
+import { config } from '../config';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -29,7 +28,7 @@ export const authMiddleware = (req: AuthRequest, res: Response, next: NextFuncti
   const token = parts[1];
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = jwt.verify(token, config.jwtSecret) as any;
     req.user = {
       id: decoded.id,
       username: decoded.username,
@@ -58,7 +57,7 @@ export const adminMiddleware = async (req: AuthRequest, res: Response, next: Nex
   const token = parts[1];
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = jwt.verify(token, config.jwtSecret) as any;
     
     await db.read();
     const user = db.data.users.find(u => u.id === decoded.id);
@@ -95,7 +94,7 @@ export const optionalAuthMiddleware = (req: AuthRequest, _res: Response, next: N
     if (parts.length === 2 && parts[0] === 'Bearer') {
       const token = parts[1];
       try {
-        const decoded = jwt.verify(token, JWT_SECRET) as any;
+        const decoded = jwt.verify(token, config.jwtSecret) as any;
         req.user = {
           id: decoded.id,
           username: decoded.username,

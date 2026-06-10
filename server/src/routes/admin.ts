@@ -98,17 +98,14 @@ router.post('/books/:id/approve', adminMiddleware, async (req: AuthRequest, res)
     return res.status(400).json({ error: 'Book already approved' });
   }
 
-  const previousStatus = book.approval_status;
   book.approval_status = 'approved';
   book.reviewed_by = req.user!.id;
   book.reviewed_at = new Date().toISOString();
   book.rejection_reason = undefined;
 
-  if (previousStatus !== 'approved') {
-    const user = db.data.users.find(u => u.id === book.owner_id);
-    if (user) {
-      user.points += book.points_required;
-    }
+  const user = db.data.users.find(u => u.id === book.owner_id);
+  if (user) {
+    user.points += book.points_required;
   }
 
   await db.write();
@@ -270,7 +267,7 @@ router.put('/users/:id/ban', adminMiddleware, async (req: AuthRequest, res) => {
   res.json({ message: 'User banned successfully' });
 });
 
-router.put('/users/:id/unban', adminMiddleware, async (_req, res) => {
+router.put('/users/:id/unban', adminMiddleware, async (req: AuthRequest, res) => {
   const { id } = req.params;
 
   await db.read();
