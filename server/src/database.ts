@@ -313,8 +313,8 @@ async function initDatabase() {
   await db.read();
 
   if (db.data.users.length === 0) {
-    const hashedPassword = bcrypt.hashSync('password123', 10);
-    const adminPassword = bcrypt.hashSync('admin123', 10);
+    const hashedPassword = await bcrypt.hash('password123', 10);
+    const adminPassword = await bcrypt.hash('admin123', 10);
     
     db.data.users = [
       { id: 1, username: 'admin', email: 'admin@example.com', password: adminPassword, points: 999, role: 'admin', status: 'active', bio: '系统管理员', created_at: new Date().toISOString() },
