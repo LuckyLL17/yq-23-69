@@ -2,7 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
-import fs from 'fs';
 
 dotenv.config();
 
@@ -22,11 +21,6 @@ import adminRoutes from './routes/admin';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-
-const dataDir = path.join(__dirname, '../data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
 
 import './database';
 

@@ -1,13 +1,9 @@
 import { Low } from 'lowdb';
 import { JSONFile } from 'lowdb/node';
 import path from 'path';
-import fs from 'fs';
+import fs from 'fs/promises';
 import bcrypt from 'bcryptjs';
-
-const dataDir = path.join(__dirname, '../data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
+import { BCRYPT_ROUNDS } from './config';
 
 interface User {
   id: number;
@@ -305,16 +301,19 @@ const defaultData: Data = {
   donationCertificates: []
 };
 
-const file = path.join(dataDir, 'db.json');
+const file = path.join(__dirname, '../data/db.json');
 const adapter = new JSONFile<Data>(file);
 const db = new Low<Data>(adapter, defaultData);
 
 async function initDatabase() {
+  const dataDir = path.join(__dirname, '../data');
+  await fs.mkdir(dataDir, { recursive: true });
+
   await db.read();
 
   if (db.data.users.length === 0) {
-    const hashedPassword = bcrypt.hashSync('password123', 10);
-    const adminPassword = bcrypt.hashSync('admin123', 10);
+    const hashedPassword = await bcrypt.hash('password123', BCRYPT_ROUNDS);
+    const adminPassword = await bcrypt.hash('admin123', BCRYPT_ROUNDS);
     
     db.data.users = [
       { id: 1, username: 'admin', email: 'admin@example.com', password: adminPassword, points: 999, role: 'admin', status: 'active', bio: '系统管理员', created_at: new Date().toISOString() },

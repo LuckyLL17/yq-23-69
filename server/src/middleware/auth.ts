@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import db from '../database';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'book-exchange-secret-key';
+import { JWT_SECRET } from '../config';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -103,7 +102,7 @@ export const optionalAuthMiddleware = (req: AuthRequest, _res: Response, next: N
           role: decoded.role
         };
       } catch (error) {
-        // 忽略无效 token，继续作为未登录用户处理
+        // ignore invalid token
       }
     }
   }
