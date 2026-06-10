@@ -2,7 +2,15 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import db from '../database';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'book-exchange-secret-key';
+const JWT_SECRET: string = (() => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.trim().length < 16) {
+    throw new Error(
+      'JWT_SECRET environment variable must be set to a strong value (at least 16 characters). Refusing to start with a hardcoded fallback.'
+    );
+  }
+  return secret;
+})();
 
 export interface AuthRequest extends Request {
   user?: {
