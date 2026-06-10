@@ -5,13 +5,56 @@ import db from '../database';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'book-exchange-secret-key';
+const JWT_SECRET: string = (() => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.trim().length < 16) {
+    throw new Error(
+      'JWT_SECRET environment variable must be set to a strong value (at least 16 characters). Refusing to start with a hardcoded fallback.'
+    );
+  }
+  return secret;
+})();
+
+interface PasswordValidationResult {
+  valid: boolean;
+  message?: string;
+}
+
+const validatePasswordStrength = (password: string): PasswordValidationResult => {
+  if (typeof password !== 'string' || password.length < 8) {
+    return { valid: false, message: 'Password must be at least 8 characters long' };
+  }
+  if (password.length > 128) {
+    return { valid: false, message: 'Password must be at most 128 characters long' };
+  }
+  if (!/[a-z]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one lowercase letter' };
+  }
+  if (!/[A-Z]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one uppercase letter' };
+  }
+  if (!/[0-9]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one digit' };
+  }
+  if (!/[^A-Za-z0-9]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one special character' };
+  }
+  if (/\s/.test(password)) {
+    return { valid: false, message: 'Password must not contain whitespace characters' };
+  }
+  return { valid: true };
+};
 
 router.post('/register', async (req, res) => {
   const { username, email, password } = req.body;
 
   if (!username || !email || !password) {
     return res.status(400).json({ error: 'All fields are required' });
+  }
+
+  const passwordCheck = validatePasswordStrength(password);
+  if (!passwordCheck.valid) {
+    return res.status(400).json({ error: passwordCheck.message });
   }
 
   await db.read();
@@ -21,7 +64,7 @@ router.post('/register', async (req, res) => {
     return res.status(400).json({ error: 'Username or email already exists' });
   }
 
-  const hashedPassword = bcrypt.hashSync(password, 10);
+  const hashedPassword = await bcrypt.hash(password, 10);
   const newId = Math.max(0, ...db.data.users.map(u => u.id)) + 1;
 
   const newUser = {
@@ -84,7 +127,7 @@ router.post('/login', async (req, res) => {
   await db.read();
   const user = db.data.users.find(u => u.email === email);
 
-  if (!user || !bcrypt.compareSync(password, user.password)) {
+  if (!user || !(await bcrypt.compare(password, user.password))) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 
